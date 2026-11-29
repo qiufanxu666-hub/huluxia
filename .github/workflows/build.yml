@@ -30,18 +30,37 @@ jobs:
       # 工程源码就是仓库本身：不再从仓库里的旧版 ZIP 解包覆盖当前源码。
       # 工程可能被上传/解压多套了一层（zip 拖进仓库、网页上传建了子目录等）。
       # 这里把真正的工程根平移到仓库根，后面所有步骤路径保持不变。
+      # 注意：不覆盖仓库自己的 .github / .git，避免和当前工作流打架。
       - name: Locate project sources
         shell: bash
         run: |
           set -euo pipefail
+
+          move_tree() {
+            src="$1"
+            shopt -s dotglob nullglob
+            for item in "$src"/*; do
+              base="$(basename "$item")"
+              case "$base" in
+                .git|.github) continue ;;
+              esac
+              rm -rf "./$base"
+              mv "$item" "./$base"
+              echo "  ← $base"
+            done
+            shopt -u dotglob nullglob
+          }
+
           echo "── 仓库根目录内容 ──"
           ls -la
 
+          # 情况 1：根目录就是工程
           if [ -f Makefile ] && [ -f Sources/HLXOverlay.m ] && [ -f Resources/ui.html ]; then
             echo "✅ 工程已在仓库根目录：$PWD"
             exit 0
           fi
 
+          # 情况 2：工程在某个子目录里
           found=""
           while IFS= read -r mk; do
             d="$(dirname "$mk")"
@@ -50,15 +69,14 @@ jobs:
 
           if [ -n "$found" ]; then
             echo "ℹ️ 工程在子目录 $found，平移到仓库根"
-            shopt -s dotglob nullglob
-            mv "$found"/* .
+            move_tree "$found"
             rmdir "$found" 2>/dev/null || true
-            shopt -u dotglob nullglob
             test -f Makefile
             echo "✅ 已就位：$PWD"
             exit 0
           fi
 
+          # 情况 3：仓库里只有 zip
           zipfile="$(find . -maxdepth 2 -name '*.zip' -not -path './.git/*' -print -quit || true)"
           if [ -n "$zipfile" ]; then
             echo "ℹ️ 仓库里没有源码目录，尝试解包 $zipfile"
@@ -73,9 +91,8 @@ jobs:
               done < <(find _hlx_unzip -maxdepth 3 -name Makefile | sort)
             fi
             if [ -n "$candidate" ]; then
-              shopt -s dotglob nullglob
-              mv "$candidate"/* .
-              shopt -u dotglob nullglob
+              echo "ℹ️ zip 内工程根：$candidate"
+              move_tree "$candidate"
               rm -rf _hlx_unzip
               test -f Makefile
               echo "✅ 已从 zip 解出工程：$PWD"
