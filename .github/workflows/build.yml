@@ -27,45 +27,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      # 定位工程：①仓库根目录 ②仓库子目录 ③仓库里唯一的一个 ZIP。
-      # 根目录/子目录优先于 ZIP，旧版 ZIP 不会再覆盖当前源码；出现多个 ZIP 时直接报错而不是猜。
-      - name: Locate project sources
+      # 工程源码就是仓库本身：不再从仓库里的旧版 ZIP 解包覆盖当前源码。
+      - name: Check project root
         shell: bash
         run: |
           set -euo pipefail
-          has_project() { [[ -f "$1/Makefile" && -f "$1/Sources/HLXOverlay.m" && -f "$1/Resources/ui.html" ]]; }
-          if has_project .; then
-            echo "工程位于仓库根目录"
-          else
-            found=""
-            while IFS= read -r mk; do
-              d="$(dirname "$mk")"
-              if has_project "$d"; then found="$d"; break; fi
-            done < <(find . -mindepth 2 -maxdepth 6 -type f -name Makefile -not -path './.git/*' | sort)
-            if [[ -n "$found" ]]; then
-              echo "工程位于子目录：$found"
-              cp -a "$found"/. .
-            else
-              zips=()
-              while IFS= read -r z; do zips+=("$z"); done < <(find . -maxdepth 3 -type f -iname '*.zip' -not -path './.git/*' | sort)
-              if [[ ${#zips[@]} -ne 1 ]]; then
-                echo "❌ 仓库中没有可识别的工程目录，且 ZIP 数量为 ${#zips[@]}（需要恰好 1 个）。请上传解压后的完整工程，或只保留一个 ZIP。"
-                find . -maxdepth 2 -not -path './.git*' | sort | head -50
-                exit 1
-              fi
-              echo "使用唯一的源码包：${zips[0]}"
-              rm -rf .project_unpacked && mkdir -p .project_unpacked
-              unzip -oq "${zips[0]}" -d .project_unpacked
-              found=""
-              while IFS= read -r mk; do
-                d="$(dirname "$mk")"
-                if has_project "$d"; then found="$d"; break; fi
-              done < <(find .project_unpacked -maxdepth 7 -type f -name Makefile | sort)
-              [[ -n "$found" ]] || { echo "❌ ZIP 内找不到工程（需要 Makefile、Sources/HLXOverlay.m、Resources/ui.html）"; exit 1; }
-              cp -a "$found"/. .
-            fi
-          fi
-          has_project . || { echo "❌ 定位后根目录仍缺少工程文件"; exit 1; }
+          test -f Makefile
+          test -f Sources/HLXOverlay.m
+          test -f Resources/ui.html
           echo "工程根目录：$PWD"
 
       - name: Check required source files
