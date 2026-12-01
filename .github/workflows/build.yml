@@ -124,7 +124,17 @@ jobs:
           grep -q 'stage5f WebKit smoke diagnostic enabled' Sources/HLXOverlay.m
           grep -q 'HTML loader exception' Sources/HLXOverlay.m
           grep -q 'panel loadView begin' Sources/HLXOverlay.m
+          # 本轮修复的源码指纹：单窗口悬浮层 / 本进程 pid / 现场诊断。
+          # 仓库里如果还是旧文件，这里会直接失败，不会等到装到机器上才发现球消失、选不了进程。
+          grep -q 'single window' Sources/HLXOverlay.m
+          grep -q 'kBallInPanel' Sources/HLXOverlay.m
+          grep -q 'getOwnPid' Sources/HLXBridge.m
+          grep -q 'attachDiagnose' Sources/HLXBridge.m
+          grep -q 'attachDiagnose' Sources/HLXMemory.m
+          grep -q 'trySwitchTargetProcess(0, true)' Resources/ui.html
+          grep -q 'attachDiagnose' Resources/ui.html
           echo "[HLX-STAGE5G-SOURCE-CHECK] native/WebKit diagnostics and loader exception guard present"
+          echo "[HLX-OVERLAY-V2] single-window overlay + own-pid attach + on-device diagnose present"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
@@ -348,6 +358,7 @@ jobs:
           modern_rootful 与 modern_rootless 构建目标均显式包含 arm64 + arm64e；legacy 包包含 armv7 + arm64。
           TrollStore版：IPA 内嵌 Huluxia.dylib；独立 DYLIB 同时提供。
           TrollStore 不等同于越狱注入：沙盒/签名权限限制下，不能据此宣称可注入 SpringBoard 或修改其他 App 进程内存。
+          悬浮球：收起时窗口就是球本身；展开面板后球固定在面板右下角，点球收起、拖动球移动面板，不会再被面板盖住。
           安装前请确认设备系统版本与 TrollStore 官方支持范围兼容。
           EOF
 
