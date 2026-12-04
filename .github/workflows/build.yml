@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py COMPATIBILITY_IOS8_26.md set_package_minimum.sh)
+          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py COMPATIBILITY_IOS8_26.md set_package_minimum.sh)
           missing=0
           for f in "${files[@]}"; do
             if [[ ! -e "$f" ]]; then echo "❌ Missing: $f"; missing=1; fi
@@ -133,8 +133,34 @@ jobs:
           grep -q 'attachDiagnose' Sources/HLXMemory.m
           grep -q 'trySwitchTargetProcess(0, true)' Resources/ui.html
           grep -q 'attachDiagnose' Resources/ui.html
+          # 第三轮：球坐标与面板解耦 / 标签栏按 data 属性对齐（点日志不再高亮连点器）
+          grep -q 'ballFrame' Sources/HLXOverlay.m
+          grep -q 'data-tab=' Resources/ui.html
+          grep -q 'data-panel=' Resources/ui.html
+          grep -q "getAttribute('data-tab')" Resources/ui.html
+          grep -q "getAttribute('data-panel')" Resources/ui.html
+          # 第四轮：连点器并入标签面板 / 附加后不再枚举区域 / 同步桥硬超时（防看门狗注销）
+          grep -q 'kHLXBridgeMaxWait' Sources/HLXOverlay.m
+          grep -q 'id="p8"' Resources/ui.html
+          grep -q 'initClickerPanel' Resources/ui.html
+          grep -q 'currentTabIndex' Resources/ui.html
+          grep -q 'data-tab="8"' Resources/ui.html
+          if grep -q 'id="clickerRunner"' Resources/ui.html; then
+            echo "❌ 连点器仍然是全屏运行器（应为 #p8 标签面板）"
+            exit 1
+          fi
           echo "[HLX-STAGE5G-SOURCE-CHECK] native/WebKit diagnostics and loader exception guard present"
           echo "[HLX-OVERLAY-V2] single-window overlay + own-pid attach + on-device diagnose present"
+          echo "[HLX-OVERLAY-V3] ball position decoupled from panel + tab/panel data mapping present"
+          echo "[HLX-OVERLAY-V4] clicker tab panel + tab-gated region count + bounded sync bridge"
+          # 第五轮：gg 全量 API 兼容层 / 原生绘制扩展 / 脚本文件与内存转储
+          grep -q 'DrawTool' Resources/ui.html
+          grep -q 'loadList' Resources/ui.html
+          grep -q 'copyMemory' Sources/HLXBridge.m
+          grep -q 'dumpMemory' Sources/HLXMemory.m
+          grep -q 'HLXFileIO' Sources/HLXBridge.m
+          grep -q 'roundrect' Sources/HLXDrawOverlay.m
+          echo "[HLX-GGAPI-V5] full gg table + DrawTool + native file/copy/dump present"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
@@ -359,6 +385,7 @@ jobs:
           TrollStore版：IPA 内嵌 Huluxia.dylib；独立 DYLIB 同时提供。
           TrollStore 不等同于越狱注入：沙盒/签名权限限制下，不能据此宣称可注入 SpringBoard 或修改其他 App 进程内存。
           悬浮球：收起时窗口就是球本身；展开面板后球固定在面板右下角，点球收起、拖动球移动面板，不会再被面板盖住。
+          悬浮球有独立坐标：拖到哪儿就记在哪儿，收起面板后回到球自己的位置，不会跳到面板摆放的位置。
           安装前请确认设备系统版本与 TrollStore 官方支持范围兼容。
           EOF
 
