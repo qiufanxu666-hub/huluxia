@@ -165,6 +165,19 @@ jobs:
           grep -q 'HLXFileIO' Sources/HLXBridge.m
           grep -q 'roundrect' Sources/HLXDrawOverlay.m
           echo "[HLX-GGAPI-V5] full gg table + DrawTool + native file/copy/dump present"
+          # 第六轮：方框/ESP 脚本需要的绘制扩展与元数据（require / 屏幕尺寸 / 整数颜色 / 多边形）
+          grep -q 'drawBox' Resources/ui.html
+          grep -q 'drawPolygon' Resources/ui.html
+          grep -q 'getScreenSize' Resources/ui.html
+          grep -q 'require:function()' Resources/ui.html
+          grep -q 'polygon' Sources/HLXDrawOverlay.m
+          grep -q 'screenInfo' Sources/HLXBridge.m
+          echo "[HLX-GGAPI-V6] box/ESP draw helpers + screen size + gg.require metadata present"
+          # 第七轮：普通 Lua 的 io 库 / getResults 过滤 / getRangesList 通配符 / dumpMemory 目录写法
+          grep -q 'createLuaIoShim' Resources/ui.html
+          grep -q "lua_setglobal(L, ts('io'))" Resources/ui.html
+          grep -q 'saveVariable:function(a,b)' Resources/ui.html
+          echo "[HLX-GGAPI-V7] lua io shim + gg filters + dump-to-dir present"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
