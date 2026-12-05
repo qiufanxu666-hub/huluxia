@@ -110,12 +110,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py COMPATIBILITY_IOS8_26.md set_package_minimum.sh)
+          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py set_package_minimum.sh)
           missing=0
           for f in "${files[@]}"; do
             if [[ ! -e "$f" ]]; then echo "❌ Missing: $f"; missing=1; fi
           done
           (( missing == 0 )) || exit 1
+          # 文档不是构建必需：缺了只提示，不让 CI 挂掉（旧版把 md 放进硬性清单，导致缺一个文档就整条流水线失败）
+          for doc in README.md COMPATIBILITY_IOS8_26.md LUA_DRAW_TOUCH_API_CN.md SIDeload_MODE_CN.md AUTO_MATCH_CN.md FIX_REPORT.md; do
+            if [[ ! -e "$doc" ]]; then echo "::notice::缺少文档（不影响构建）: $doc"; fi
+          done
           echo "✅ Required source files are present"
           echo "── Source provenance ──"
           shasum -a 256 Makefile Sources/HLXOverlay.m Sources/HLXMemory.m Resources/ui.html
