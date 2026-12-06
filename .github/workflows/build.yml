@@ -178,6 +178,32 @@ jobs:
           grep -q "lua_setglobal(L, ts('io'))" Resources/ui.html
           grep -q 'saveVariable:function(a,b)' Resources/ui.html
           echo "[HLX-GGAPI-V7] lua io shim + gg filters + dump-to-dir present"
+          # 第八轮：Lua 运行器不再被“执行步数超限”卡死
+          # - 兼容解释器的 20000 步死闸门改成 6 千万步兜底 + 毫秒预算
+          # - 编译前把超 32 位的十六进制字面量改写成浮点写法，并覆盖 string.format
+          # - 运行错误不再偷偷降级到功能残缺的内置解释器
+          grep -q 'luaNormalizeHexLiterals' Resources/ui.html
+          grep -q 'installLuaFormatShim' Resources/ui.html
+          grep -q 'LUA_FORMAT_REGISTRY_KEY' Resources/ui.html
+          grep -q 'fengariDisposeState' Resources/ui.html
+          grep -q 'luaErrorExcerpt' Resources/ui.html
+          grep -q 'LUA_TIME_LIMIT_DEFAULT = 30000' Resources/ui.html
+          grep -q 'LUA_MASKCOUNT' Resources/ui.html
+          grep -q '内置兼容解释器执行超时' Resources/ui.html
+          grep -q 'maxSteps: 60000000' Resources/ui.html
+          if grep -q 'maxSteps: 20000' Resources/ui.html; then
+            echo "❌ 内置兼容解释器仍然只有 20000 步（真实脚本必然报执行步数超限）"
+            exit 1
+          fi
+          if grep -q '尝试内置兼容解释器' Resources/ui.html; then
+            echo "❌ 运行错误仍会自动降级到内置兼容解释器"
+            exit 1
+          fi
+          if grep -q "throw new LuaRuntimeError('执行步数超过安全上限" Resources/ui.html; then
+            echo "❌ 仍把步数上限当作死循环判定"
+            exit 1
+          fi
+          echo "[HLX-LUA-V8] lua runner: byte-budget hook + 64-bit hex literals + format shim + no silent engine downgrade"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
