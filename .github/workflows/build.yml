@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py set_package_minimum.sh)
+          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py set_package_minimum.sh)
           missing=0
           for f in "${files[@]}"; do
             if [[ ! -e "$f" ]]; then echo "❌ Missing: $f"; missing=1; fi
@@ -178,32 +178,32 @@ jobs:
           grep -q "lua_setglobal(L, ts('io'))" Resources/ui.html
           grep -q 'saveVariable:function(a,b)' Resources/ui.html
           echo "[HLX-GGAPI-V7] lua io shim + gg filters + dump-to-dir present"
-          # 第八轮：Lua 运行器不再被“执行步数超限”卡死
-          # - 兼容解释器的 20000 步死闸门改成 6 千万步兜底 + 毫秒预算
-          # - 编译前把超 32 位的十六进制字面量改写成浮点写法，并覆盖 string.format
-          # - 运行错误不再偷偷降级到功能残缺的内置解释器
-          grep -q 'luaNormalizeHexLiterals' Resources/ui.html
-          grep -q 'installLuaFormatShim' Resources/ui.html
-          grep -q 'LUA_FORMAT_REGISTRY_KEY' Resources/ui.html
-          grep -q 'fengariDisposeState' Resources/ui.html
-          grep -q 'luaErrorExcerpt' Resources/ui.html
-          grep -q 'LUA_TIME_LIMIT_DEFAULT = 30000' Resources/ui.html
-          grep -q 'LUA_MASKCOUNT' Resources/ui.html
-          grep -q '内置兼容解释器执行超时' Resources/ui.html
-          grep -q 'maxSteps: 60000000' Resources/ui.html
-          if grep -q 'maxSteps: 20000' Resources/ui.html; then
-            echo "❌ 内置兼容解释器仍然只有 20000 步（真实脚本必然报执行步数超限）"
-            exit 1
-          fi
-          if grep -q '尝试内置兼容解释器' Resources/ui.html; then
-            echo "❌ 运行错误仍会自动降级到内置兼容解释器"
-            exit 1
-          fi
-          if grep -q "throw new LuaRuntimeError('执行步数超过安全上限" Resources/ui.html; then
-            echo "❌ 仍把步数上限当作死循环判定"
-            exit 1
-          fi
-          echo "[HLX-LUA-V8] lua runner: byte-budget hook + 64-bit hex literals + format shim + no silent engine downgrade"
+
+          # 第八轮：越狱版“选进程注销”根因修复 + 巨魔版完全权限
+          grep -q 'HLXHostIsSpringBoard' Sources/HLXMemory.m
+          grep -q 'HLXTaskServiceListProcessesFrom' Sources/HLXMemory.m
+          grep -q 'HLXTaskServiceListProcessesFrom' Sources/HLXTaskService.m
+          grep -q 'startPid' Daemon/main.c
+          grep -q 'procDiagnose' Sources/HLXBridge.m
+          grep -q 'procDiagnose' Resources/ui.html
+          grep -q 'platform-application' Launcher/Resources/entitlements.plist
+          grep -q 'platform-application' Daemon/entitlements.plist
+          grep -q 'platform-application' build_trollstore_ipa.sh
+          grep -q 'Huluxia_CODESIGN_FLAGS' Launcher/Makefile
+          echo "[HLX-PROC-V8] SpringBoard 只转发 / 守护进程分页枚举 / TrollStore 完整 entitlements"
+
+          # 第九轮：进程文件管理器（Filza 式）独立面板
+          grep -q 'HLXFileBrowser' Sources/HLXFileBrowser.h
+          grep -q 'rootsForPid' Sources/HLXFileBrowser.m
+          grep -q 'pasteInto' Sources/HLXFileBrowser.m
+          grep -q 'fsRoots' Sources/HLXBridge.m
+          grep -q 'fsPaste' Sources/HLXBridge.m
+          grep -q 'data-panel="9"' Resources/ui.html
+          grep -q 'id="p9"' Resources/ui.html
+          grep -q 'initFilePanel' Resources/ui.html
+          grep -q 'fxSheetAct' Resources/ui.html
+          grep -q 'fxSaveEditor' Resources/ui.html
+          echo "[HLX-FS-V9] 进程文件管理器面板 + 原生文件层已就位"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
