@@ -106,6 +106,66 @@ jobs:
           git ls-files 2>/dev/null | head -60 || true
           exit 1
 
+      # 旧包里的 Makefile 可能把变量赋值写成了“制表符开头”，make 会把它当命令交给 bash，
+      # 直接把构建打断（典型报错：/bin/bash: LEGACYFLAGS: command not found）。
+      # 这里先把这种行改回空格缩进，并原样保留 := / += / ?= 运算符。
+      - name: Normalize Makefile indentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          targets = [Path('Makefile'), Path('Launcher/Makefile'), Path('Daemon/Makefile')]
+          pat = re.compile(r'^\t+([A-Za-z_][A-Za-z0-9_]*)\s*([:+?]?=)\s*(.*)$')
+          report = []
+          for p in targets:
+              if not p.exists():
+                  continue
+              lines = p.read_text(encoding='utf-8').splitlines()
+              out, changed = [], 0
+              for ln in lines:
+                  m = pat.match(ln)
+                  if m:
+                      out.append('  %s %s %s' % (m.group(1), m.group(2), m.group(3).strip()))
+                      changed += 1
+                  else:
+                      out.append(ln)
+              if changed:
+                  p.write_text('\n'.join(out) + '\n', encoding='utf-8')
+                  report.append('%s: %d 行' % (p, changed))
+          print('Makefile 缩进修正：', ', '.join(report) if report else '无需修改')
+          PY
+          # 修正后仍有“制表符开头的变量赋值”就直接失败，避免又被当成命令执行
+          for f in Makefile Launcher/Makefile Daemon/Makefile; do
+            [ -f "$f" ] || continue
+            if grep -nP '^\t+[A-Za-z_][A-Za-z0-9_]*\s*[:+?]?=' "$f"; then
+              echo "::error::$f 里仍有制表符开头的变量赋值，make 会把它当命令执行"
+              exit 1
+            fi
+          done
+
+      # 仓库里的 Makefile 必须是当前版本：旧版缺 wildcard / legacy 链接参数 / 打包钩子，
+      # 会以各种莫名其妙的方式失败（比如上面的 LEGACYFLAGS）。这里直接点名缺什么。
+      - name: Verify Makefile is the current revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          check_marker() {
+            if ! grep -Fq -- "$1" Makefile; then
+              echo "::error::Makefile 缺少「$1」—— 这是旧版 Makefile，请用最新包的 Makefile 覆盖仓库根目录"
+              missing=1
+            fi
+          }
+          check_marker 'wildcard Sources/*.m'
+          check_marker '-Wl,-no_data_const'
+          check_marker 'internal-stage::'
+          check_marker 'HLX_DAEMON_PATH'
+          check_marker 'Huluxia_LDFLAGS'
+          (( missing == 0 )) || exit 1
+          echo "✅ Makefile 是当前版本"
+
       - name: Check required source files
         shell: bash
         run: |
@@ -293,7 +353,12 @@ jobs:
           echo "THEOS=$THEOS_DIR" >> "$GITHUB_ENV"
           echo "[HLX-SDK-INSTALL-V2] complete; SDK directory was never used as a git-clone destination"
 
+      # iOS 8-10 的 armv7 分包是给老设备的附赠品：它用的是 11.4 补丁 SDK + 8.0 部署目标，
+      # 最容易因为旧 SDK 的头文件/API 差异整段失败。这里单独隔离，
+      # 失败只亮黄灯并写进 release 说明，不连累 rootful / rootless / TrollStore 产物。
       - name: Build legacy iOS 8-10 DEB (armv7 + arm64)
+        id: legacy
+        continue-on-error: true
         shell: bash
         env:
           NATIVE_DIAGNOSTIC: ${{ inputs.native_diagnostic }}
@@ -412,9 +477,18 @@ jobs:
           set -euo pipefail
           rm -rf out/Huluxia_Release
           mkdir -p out/Huluxia_Release/越狱版 out/Huluxia_Release/TrollStore版
-          cp out/*_legacy_armv7_arm64.deb out/Huluxia_Release/越狱版/
           cp out/*_rootful.deb out/Huluxia_Release/越狱版/
           cp out/*_rootless.deb out/Huluxia_Release/越狱版/
+          if compgen -G "out/*_legacy_armv7_arm64.deb" > /dev/null; then
+            cp out/*_legacy_armv7_arm64.deb out/Huluxia_Release/越狱版/
+          else
+            echo "::warning::legacy（iOS 8-10 armv7）分包本次没有产出，只影响老设备；iOS 11+ 用 rootful / rootless"
+            printf '%s\n' \
+              "本次构建未产出 iOS 8-10 (armv7) 分包：该分支使用 11.4 补丁 SDK + 8.0 部署目标，编译失败。" \
+              "iOS 11 及以上设备请安装 modern_rootful 包；iOS 15+ rootless（Dopamine/无根越狱）请安装 modern_rootless 包。" \
+              "legacy 分支的编译日志见 Actions 里「Build legacy iOS 8-10 DEB」这一步。" \
+              > out/Huluxia_Release/越狱版/legacy_未产出说明.txt
+          fi
           cp out/Huluxia_TrollStore.ipa out/Huluxia_Release/TrollStore版/
           cp out/Huluxia.dylib out/Huluxia_Release/TrollStore版/
           cp out/Huluxia_TrollStore.plist out/Huluxia_Release/TrollStore版/
