@@ -106,6 +106,48 @@ jobs:
           git ls-files 2>/dev/null | head -60 || true
           exit 1
 
+      # 这是你这次踩到的坑：日志里出现
+      #   LEGACYFLAGS :=  -Xlinker -no_data_const
+      #   /bin/bash: LEGACYFLAGS: command not found
+      # 说明仓库里的 Makefile 还是旧版——那行用制表符开头，make 把它当命令丢给 bash。
+      # 不管仓库里是哪一版，这里都先把这类残留行清掉，再补回正确的 -Wl,-no_data_const。
+      - name: Purge stale LEGACYFLAGS assignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for name in ('Makefile', 'Launcher/Makefile', 'Daemon/Makefile'):
+              p = Path(name)
+              if not p.exists():
+                  continue
+              out, dropped = [], 0
+              for ln in p.read_text(encoding='utf-8').splitlines():
+                  # 只删「变量赋值形态」的残留，避免误删注释里提到它的行
+                  stripped = ln.lstrip('\t ')
+                  if re.match(r'^LEGACYFLAGS\s*[:+?]?=', stripped):
+                      dropped += 1
+                      continue
+                  if 'HLX_LEGACY_LDFLAGS' not in ln and re.search(r'-Xlinker\s+-no_data_const', ln):
+                      dropped += 1
+                      continue
+                  out.append(ln)
+              if dropped:
+                  p.write_text('\n'.join(out).rstrip() + '\n', encoding='utf-8')
+                  print('  已清理 %s：%d 行' % (name, dropped))
+          PY
+          if grep -nE '^[[:space:]]*LEGACYFLAGS[[:space:]]*[:+?]?=' Makefile; then
+            echo "::error::Makefile 里仍残留 LEGACYFLAGS 赋值行"
+            exit 1
+          fi
+          # 清掉以后必须还有 no_data_const 链接参数，否则 iOS 8/9 的 dyld 认不出 __DATA_CONST 会崩
+          if ! grep -q -- '-Wl,-no_data_const' Makefile; then
+            echo "::warning::Makefile 缺少 -Wl,-no_data_const，已补到最后"
+            printf '%s\n' 'Huluxia_LDFLAGS += -Wl,-no_data_const' >> Makefile
+          fi
+          echo "✅ Makefile 里的 LEGACYFLAGS 残留已清理"
+
       # 旧包里的 Makefile 可能把变量赋值写成了“制表符开头”，make 会把它当命令交给 bash，
       # 直接把构建打断（典型报错：/bin/bash: LEGACYFLAGS: command not found）。
       # 这里先把这种行改回空格缩进，并原样保留 := / += / ?= 运算符。
@@ -249,6 +291,23 @@ jobs:
           grep -q 'id="fxPager"' Resources/ui.html
           grep -q 'id="fxBackend"' Resources/ui.html
           echo "[HLX-FS-V10] privileged root fs proxy + binary hex paging editor present"
+          # 第九轮：文件面板双模式（普通/全屏运行器）+ 导入导出 + 搜索 + 权限 + 书签
+          grep -q 'fsImportTo' Sources/HLXBridge.m
+          grep -q 'fsExportPath' Sources/HLXBridge.m
+          grep -q 'fsSearch' Sources/HLXBridge.m
+          grep -q 'stageForSharing' Sources/HLXFileBrowser.m
+          grep -q 'searchUnder' Sources/HLXFileBrowser.m
+          grep -q 'UIDocumentPickerDelegate' Sources/HLXOverlay.m
+          grep -q 'fxImportTo' Sources/HLXOverlay.h
+          grep -q 'fx-full' Resources/ui.html
+          grep -q 'fxSetFull' Resources/ui.html
+          grep -q 'fxImportDone' Resources/ui.html
+          grep -q 'fxExportDone' Resources/ui.html
+          grep -q 'fxSearchPrompt' Resources/ui.html
+          grep -q 'fxChmod' Resources/ui.html
+          grep -q 'fxBookmarks' Resources/ui.html
+          grep -q 'id="fxBmSheet"' Resources/ui.html
+          echo "[HLX-FS-V11] dual-mode file panel (panel/runner) + import/export + search + chmod + bookmarks""
           # 第七轮：普通 Lua 的 io 库 / getResults 过滤 / getRangesList 通配符 / dumpMemory 目录写法
           grep -q 'createLuaIoShim' Resources/ui.html
           grep -q "lua_setglobal(L, ts('io'))" Resources/ui.html
@@ -369,66 +428,6 @@ jobs:
           echo "THEOS=$THEOS_DIR" >> "$GITHUB_ENV"
           echo "[HLX-SDK-INSTALL-V2] complete; SDK directory was never used as a git-clone destination"
 
-      # iOS 8-10 的老系统兼容包。这里必须说清楚两件事：
-      #  1. armv7 在 Xcode 14+ 已被彻底移除，macos-15 的 Xcode 16 编 armv7 只会报
-      #     "unknown target triple 'armv7-apple-ios8.0'"。以前把 armv7 混在这里，
-      #     整个 legacy 包一个都出不来（就是你看到的那个 txt 说明的由来）。
-      #  2. 所以主步骤只编 arm64（iPhone 5s 及以后跑 iOS 8-10 / 12 的都是 arm64）。
-      #     armv7 单独放到后面 best-effort 步骤，失败不影响这里。
-      - name: Build legacy iOS 8-10 DEB (arm64)
-        id: legacy
-        shell: bash
-        env:
-          NATIVE_DIAGNOSTIC: ${{ inputs.native_diagnostic }}
-          WEBKIT_SMOKE_DIAGNOSTIC: ${{ inputs.webkit_smoke_diagnostic }}
-        run: |
-          set -euo pipefail
-          rm -rf packages
-          mkdir -p out
-          make clean
-          bash ./set_package_minimum.sh 8.0
-          # macOS 用的是 Bash 3.2：`set -u` 下展开空数组会报 unbound variable，所以不用数组。
-          FLAGS="HLX_BUILD_FAMILY=legacy"
-          if [[ "${NATIVE_DIAGNOSTIC:-false}" == "true" ]]; then
-            FLAGS="$FLAGS HLX_NATIVE_DIAGNOSTIC=1"
-          elif [[ "${WEBKIT_SMOKE_DIAGNOSTIC:-false}" == "true" ]]; then
-            FLAGS="$FLAGS HLX_WEBKIT_SMOKE_DIAGNOSTIC=1"
-          fi
-          # 全程留日志：失败时 Actions 里能直接看到编译错误，不用再猜
-          set -o pipefail
-          make package FINALPACKAGE=1 $FLAGS 2>&1 | tee legacy_build.log
-          deb_count="$(find packages -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
-          [[ "$deb_count" -eq 1 ]] || { echo "Expected one legacy DEB, found $deb_count"; ls -lah packages; exit 1; }
-          legacy_deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
-          cp "$legacy_deb" "out/$(basename "${legacy_deb%.deb}")_legacy_ios8_arm64.deb"
-          test -s out/*_legacy_ios8_arm64.deb
-
-      # armv7（iPhone 4s/5/5c，最高 iOS 9/10）需要 Xcode 13 及更早的工具链。
-      # macos-15 上大概率编不出来，所以这里只当附加尝试：失败不影响任何主线产物，
-      # 但会留下完整日志，方便以后换 runners（macos-13 + Xcode 13）时直接照着修。
-      - name: Build legacy armv7 (best effort, iPhone 4s/5/5c)
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -uo pipefail
-          rm -rf packages
-          make clean || true
-          bash ./set_package_minimum.sh 8.0
-          set +e
-          make package FINALPACKAGE=1 HLX_BUILD_FAMILY=legacy HLX_LEGACY_ARMV7=1 2>&1 | tee armv7_build.log
-          rc=${PIPESTATUS[0]}
-          set -e
-          if [[ "$rc" -ne 0 ]]; then
-            echo "::warning::armv7 编不出来（macos-15 的 Xcode 16 已不支持 iOS armv7），日志见 armv7_build.log"
-            echo "armv7 构建失败：Xcode 16 移除了 iOS armv7 目标。要出这个包需要 Xcode 13 工具链的 runner。" > armv7_unavailable.txt
-            exit 0
-          fi
-          deb_count="$(find packages -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
-          if [[ "$deb_count" -ge 1 ]]; then
-            legacy_deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
-            cp "$legacy_deb" "out/$(basename "${legacy_deb%.deb}")_legacy_armv7.deb"
-          fi
-
       - name: Build rootful DEB
         shell: bash
         env:
@@ -505,6 +504,67 @@ jobs:
           echo "✅ IPA generated: $GITHUB_WORKSPACE/out/Huluxia_TrollStore.ipa"
           ls -lh out/Huluxia_TrollStore.ipa
 
+      # iOS 8-10 的老系统兼容包。这里必须说清楚两件事：
+      #  1. armv7 在 Xcode 14+ 已被彻底移除，macos-15 的 Xcode 16 编 armv7 只会报
+      #     "unknown target triple 'armv7-apple-ios8.0'"。以前把 armv7 混在这里，
+      #     整个 legacy 包一个都出不来（就是你看到的那个 txt 说明的由来）。
+      #  2. 所以主步骤只编 arm64（iPhone 5s 及以后跑 iOS 8-10 / 12 的都是 arm64）。
+      #     armv7 单独放到后面 best-effort 步骤，失败不影响这里。
+      - name: Build legacy iOS 8-10 DEB (arm64)
+        id: legacy
+        continue-on-error: true
+        shell: bash
+        env:
+          NATIVE_DIAGNOSTIC: ${{ inputs.native_diagnostic }}
+          WEBKIT_SMOKE_DIAGNOSTIC: ${{ inputs.webkit_smoke_diagnostic }}
+        run: |
+          set -euo pipefail
+          rm -rf packages
+          mkdir -p out
+          make clean
+          bash ./set_package_minimum.sh 8.0
+          # macOS 用的是 Bash 3.2：`set -u` 下展开空数组会报 unbound variable，所以不用数组。
+          FLAGS="HLX_BUILD_FAMILY=legacy"
+          if [[ "${NATIVE_DIAGNOSTIC:-false}" == "true" ]]; then
+            FLAGS="$FLAGS HLX_NATIVE_DIAGNOSTIC=1"
+          elif [[ "${WEBKIT_SMOKE_DIAGNOSTIC:-false}" == "true" ]]; then
+            FLAGS="$FLAGS HLX_WEBKIT_SMOKE_DIAGNOSTIC=1"
+          fi
+          # 全程留日志：失败时 Actions 里能直接看到编译错误，不用再猜
+          set -o pipefail
+          make package FINALPACKAGE=1 $FLAGS 2>&1 | tee legacy_build.log
+          deb_count="$(find packages -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
+          [[ "$deb_count" -eq 1 ]] || { echo "Expected one legacy DEB, found $deb_count"; ls -lah packages; exit 1; }
+          legacy_deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          cp "$legacy_deb" "out/$(basename "${legacy_deb%.deb}")_legacy_ios8_arm64.deb"
+          test -s out/*_legacy_ios8_arm64.deb
+
+      # armv7（iPhone 4s/5/5c，最高 iOS 9/10）需要 Xcode 13 及更早的工具链。
+      # macos-15 上大概率编不出来，所以这里只当附加尝试：失败不影响任何主线产物，
+      # 但会留下完整日志，方便以后换 runners（macos-13 + Xcode 13）时直接照着修。
+      - name: Build legacy armv7 (best effort, iPhone 4s/5/5c)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          rm -rf packages
+          make clean || true
+          bash ./set_package_minimum.sh 8.0
+          set +e
+          make package FINALPACKAGE=1 HLX_BUILD_FAMILY=legacy HLX_LEGACY_ARMV7=1 2>&1 | tee armv7_build.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [[ "$rc" -ne 0 ]]; then
+            echo "::warning::armv7 编不出来（macos-15 的 Xcode 16 已不支持 iOS armv7），日志见 armv7_build.log"
+            echo "armv7 构建失败：Xcode 16 移除了 iOS armv7 目标。要出这个包需要 Xcode 13 工具链的 runner。" > armv7_unavailable.txt
+            exit 0
+          fi
+          deb_count="$(find packages -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
+          if [[ "$deb_count" -ge 1 ]]; then
+            legacy_deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+            cp "$legacy_deb" "out/$(basename "${legacy_deb%.deb}")_legacy_armv7.deb"
+          fi
+
       - name: Upload legacy build logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -568,6 +628,19 @@ jobs:
           悬浮球有独立坐标：拖到哪儿就记在哪儿，收起面板后回到球自己的位置，不会跳到面板摆放的位置。
           安装前请确认设备系统版本与 TrollStore 官方支持范围兼容。
           EOF
+
+      - name: Dump build inputs on failure
+        if: failure()
+        shell: bash
+        run: |
+          echo '── Makefile (cat -A, 前 150 行) ──'
+          cat -A Makefile 2>/dev/null | head -150 || true
+          echo '── 指纹 ──'
+          shasum -a 256 Makefile Launcher/Makefile Daemon/Makefile 2>/dev/null || true
+          echo '── 最近的日志 ──'
+          for f in legacy_build.log armv7_build.log; do
+            [ -f "$f" ] && { echo "== $f =="; tail -120 "$f"; }
+          done
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
