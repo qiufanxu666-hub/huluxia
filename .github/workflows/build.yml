@@ -31,6 +31,43 @@ jobs:
       # 工程可能被上传/解压多套了一层（zip 拖进仓库、网页上传建了子目录等）。
       # 这里把真正的工程根平移到仓库根，后面所有步骤路径保持不变。
       # 注意：不覆盖仓库自己的 .github / .git，避免和当前工作流打架。
+      # 每次改完 build.yml 最容易犯的错：某个 run 块里多一个引号/少一个括号，
+      # 直到跑到那一步才炸（上一轮就是 echo "...bookmarks"" 多了一个引号）。
+      # 这里开编前把每个 run 块都丢给 bash -n 过一遍，谁有语法错立刻定位。
+      - name: Syntax-check workflow shell blocks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'HLXEOF'
+          import re, subprocess, sys, tempfile, os
+          lines = open('.github/workflows/build.yml', encoding='utf-8').read().split('\n')
+          blocks, cur, base = [], None, None
+          for ln in lines:
+              m = re.match(r'^(\s*)run:\s*\|\s*$', ln)
+              if m:
+                  base = len(m.group(1)); cur = []; blocks.append(cur); continue
+              if cur is not None:
+                  if ln.strip() == '':
+                      cur.append(''); continue
+                  ind = len(ln) - len(ln.lstrip(' '))
+                  if ind <= base:
+                      cur = None
+                  else:
+                      cur.append(ln)
+          bad = 0
+          for i, b in enumerate(blocks):
+              script = re.sub(r'\$\{\{.*?\}\}', 'PLACEHOLDER', '\n'.join(b))
+              with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as f:
+                  f.write(script); name = f.name
+              r = subprocess.run(['bash', '-n', name], capture_output=True, text=True)
+              os.unlink(name)
+              if r.returncode != 0:
+                  bad += 1
+                  print('::error::workflow run block #%d has a shell syntax error: %s' % (i, r.stderr.strip()[:300]))
+          print('checked %d run blocks, bad=%d' % (len(blocks), bad))
+          sys.exit(1 if bad else 0)
+          HLXEOF
+
       - name: Locate project sources
         shell: bash
         run: |
@@ -307,7 +344,7 @@ jobs:
           grep -q 'fxChmod' Resources/ui.html
           grep -q 'fxBookmarks' Resources/ui.html
           grep -q 'id="fxBmSheet"' Resources/ui.html
-          echo "[HLX-FS-V11] dual-mode file panel (panel/runner) + import/export + search + chmod + bookmarks""
+          echo "[HLX-FS-V11] dual-mode file panel (panel/runner) + import/export + search + chmod + bookmarks"
           # 第七轮：普通 Lua 的 io 库 / getResults 过滤 / getRangesList 通配符 / dumpMemory 目录写法
           grep -q 'createLuaIoShim' Resources/ui.html
           grep -q "lua_setglobal(L, ts('io'))" Resources/ui.html
@@ -639,8 +676,9 @@ jobs:
           shasum -a 256 Makefile Launcher/Makefile Daemon/Makefile 2>/dev/null || true
           echo '── 最近的日志 ──'
           for f in legacy_build.log armv7_build.log; do
-            [ -f "$f" ] && { echo "== $f =="; tail -120 "$f"; }
+            if [ -f "$f" ]; then echo "== $f =="; tail -120 "$f" || true; fi
           done
+          exit 0   # 诊断步骤只是把信息贴出来，不要因为最后一条命令返回 1 就标红
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
