@@ -377,6 +377,21 @@ jobs:
           grep -q 'fxSaveEditor' Resources/ui.html
           echo "[HLX-FS-V9] 进程文件管理器面板 + 原生文件层已就位"
 
+          # 2026-12 大版本扩展：结果移除/加速/附近/指针/长按复制 + GG 类型(含 XOR) + 图片查看 + H5GG 环境兼容
+          grep -q 'removeResults' Sources/HLXBridge.m
+          grep -q 'removeAddresses' Sources/HLXMemory.m
+          grep -q 'gHLXXorKey' Sources/HLXMemory.m
+          grep -q 'fsReadBase64' Sources/HLXBridge.m
+          grep -q 'resRemoveSelected' Resources/ui.html
+          grep -q 'resAccelerateSelected' Resources/ui.html
+          grep -q 'resSearchNearby' Resources/ui.html
+          grep -q 'resJumpPointer' Resources/ui.html
+          grep -q 'applyXorKey' Resources/ui.html
+          grep -q 'fxViewImage' Resources/ui.html
+          grep -q '__hlxFullHost' Resources/ui.html
+          grep -q 'exposeRuntimeToWindow' Resources/ui.html
+          echo "[HLX-MEM-V12] 结果管理增强(移除/加速/附近/指针/长按复制/XOR) + 图片查看 + h5gg 环境兼容"
+
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
         shell: bash
