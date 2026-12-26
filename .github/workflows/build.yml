@@ -392,6 +392,22 @@ jobs:
           grep -q 'exposeRuntimeToWindow' Resources/ui.html
           echo "[HLX-MEM-V12] 结果管理增强(移除/加速/附近/指针/长按复制/XOR) + 图片查看 + h5gg 环境兼容"
 
+          # 2026-12-26 文件管理器增强：MP4/MP3 直接播放 + 访问限制修复（守护进程信任/大文件分片/常用目录/本地兜底）
+          grep -q 'HLXPathLooksOurs' Daemon/main.c
+          grep -q 'HLXBundlePlistLooksOurs' Daemon/main.c
+          grep -q 'if (offset >= total)' Daemon/fs.c
+          if grep -q '文件太大（' Daemon/fs.c; then echo 'fs.c still rejects large files'; exit 1; fi
+          grep -q 'localListPath' Sources/HLXFileBrowser.m
+          grep -q 'decoratePrivList' Sources/HLXFileBrowser.m
+          grep -q 'App 共享目录（AppGroup）' Sources/HLXFileBrowser.m
+          grep -q 'readBytesAt:HLXStr(HLXArg(a, 0)) offset:off' Sources/HLXBridge.m
+          grep -q 'id="fxMediaView"' Resources/ui.html
+          grep -q 'fxViewMedia' Resources/ui.html
+          grep -q 'fxIsMediaPath' Resources/ui.html
+          grep -q 'fxB64ToBytes' Resources/ui.html
+          grep -q '全部 .app' Resources/ui.html
+          echo "[HLX-FS-V13] MP4/MP3 直接播放 + 访问限制修复(信任校验/大文件分片/常用目录/本地兜底)"
+
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
         shell: bash
