@@ -439,9 +439,21 @@ jobs:
           grep -Fq 'httpRequest' Resources/ui.html
           grep -Fq 'setWindowTouch' Resources/ui.html
           grep -Fq 'h5.removeResults(addrs)' Resources/ui.html
+          grep -Fq 'customPanelSize' Sources/HLXOverlay.m
+          grep -Fq 'hasCustomPanelSize' Sources/HLXOverlay.m
+          grep -Fq 'setPanelShell' Sources/HLXBridge.m
+          grep -Fq 'setOverlayBallVisible' Sources/HLXBridge.m
+          grep -Fq 'skinCardAurora' Resources/ui.html
+          grep -Fq 'hlx-aurora-ui' Resources/ui.html
+          grep -Fq 'clickerRunToken' Resources/ui.html
+          grep -Fq 'syncOverlayBallForTab' Resources/ui.html
+          grep -Fq 'HLXParseBindStream' Sources/HLXSpeed.m
+          grep -Fq 'LC_DYLD_INFO_ONLY' Sources/HLXSpeed.m
+          grep -Fq 'ptrauth_sign_unauthenticated((void *)kRepl[d], pk, authDiv)' Sources/HLXSpeed.m
+          if grep -Fq 'function clickerRemovePoint(index) { if (clickerActive) return;' Resources/ui.html; then echo 'clicker delete must not be blocked while active'; exit 1; fi
           if grep -q 'BigInt(' Resources/ui.html; then echo 'ui.html must not call BigInt (legacy WebKit)'; exit 1; fi
           if grep -REq '\.(hasPrefix|hasSuffix|containsString|isEqualToString|lowercaseString|uppercaseString)\(' Sources Daemon Launcher; then echo 'invalid ObjC property-style NSString method call found'; exit 1; fi
-          echo "[HLX-FIX-V14] 变速/连点器/导入替换/H5GG API/软UI/面板缩放 校验通过"
+          echo "[HLX-FIX-V15] 原生角落缩放/尺寸保持/软UI+极光UI/连点器删除与暂停/悬浮球隐藏/变速 bind 解析 校验通过"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
       - name: Normalize shell script permissions
