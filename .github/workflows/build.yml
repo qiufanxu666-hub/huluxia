@@ -440,6 +440,7 @@ jobs:
           grep -Fq 'setWindowTouch' Resources/ui.html
           grep -Fq 'h5.removeResults(addrs)' Resources/ui.html
           if grep -q 'BigInt(' Resources/ui.html; then echo 'ui.html must not call BigInt (legacy WebKit)'; exit 1; fi
+          if grep -REq '\.(hasPrefix|hasSuffix|containsString|isEqualToString|lowercaseString|uppercaseString)\(' Sources Daemon Launcher; then echo 'invalid ObjC property-style NSString method call found'; exit 1; fi
           echo "[HLX-FIX-V14] 变速/连点器/导入替换/H5GG API/软UI/面板缩放 校验通过"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
