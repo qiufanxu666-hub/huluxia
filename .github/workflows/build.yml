@@ -409,36 +409,36 @@ jobs:
           echo "[HLX-FS-V13] MP4/MP3 直接播放 + 访问限制修复(信任校验/大文件分片/常用目录/本地兜底)"
 
           # 2026-12-27 修复与增强：变速新 App 兼容 / 连点器 HID 修复 / 导入替换 / H5GG API / 软UI切换 / 右下角缩放
-          grep -q 'HLXRebindChainedFixups' Sources/HLXSpeed.m
-          grep -q 'LC_DYLD_CHAINED_FIXUPS' Sources/HLXSpeed.m
-          grep -q 'h_CACurrentMediaTime' Sources/HLXSpeed.m
-          grep -q 'h_mach_continuous_time' Sources/HLXSpeed.m
-          grep -q 'HLXRealMachTicks' Sources/HLXSpeed.m
-          grep -q 'HLXCoordinateBounds' Sources/HLXTouch.m
-          grep -q 'HLXIsOverlayWindow' Sources/HLXTouch.m
-          grep -q 'HLXSetFailure' Sources/HLXTouch.m
-          grep -q '_handleHIDEvent' Sources/HLXTouch.m
-          grep -q 'fxImportTo:(NSString *)destPath replaceName:(NSString *)replaceName' Sources/HLXOverlay.h
-          grep -q 'replaceName:(NSString *)replaceName' Sources/HLXFileBrowser.h
-          grep -q 'writePartial:dest offset:off data:chunk' Sources/HLXFileBrowser.m
-          grep -q 'importData:data fileName:fileName intoDirPath:dirPath replaceName:name error:err' Sources/HLXFileBrowser.m
-          grep -q 'HLXResizeHandleView' Sources/HLXOverlay.m
-          grep -q 'onResizePan:' Sources/HLXOverlay.m
-          grep -q 'hlx_panel_ratio_w' Sources/HLXOverlay.m
-          grep -q 'applyButtonImage' Sources/HLXOverlay.m
-          grep -q 'windowTouchEnabled' Sources/HLXOverlay.m
-          grep -q 'setWindowDrag' Sources/HLXBridge.m
-          grep -q '@"loadPlugin"' Sources/HLXBridge.m
-          grep -q 'fxImportReplaceFile' Resources/ui.html
-          grep -q "fxSheetAct('replacefile')" Resources/ui.html
-          grep -q 'skinCardSoft' Resources/ui.html
-          grep -q 'hlx-soft-ui' Resources/ui.html
-          grep -q 'setFloatTolerance' Resources/ui.html
-          grep -q 'getModuleBase' Resources/ui.html
-          grep -q 'hexPatch' Resources/ui.html
-          grep -q 'httpRequest' Resources/ui.html
-          grep -q 'setWindowTouch' Resources/ui.html
-          grep -q 'h5.removeResults(addrs)' Resources/ui.html
+          grep -Fq 'HLXRebindChainedFixups' Sources/HLXSpeed.m
+          grep -Fq 'LC_DYLD_CHAINED_FIXUPS' Sources/HLXSpeed.m
+          grep -Fq 'h_CACurrentMediaTime' Sources/HLXSpeed.m
+          grep -Fq 'h_mach_continuous_time' Sources/HLXSpeed.m
+          grep -Fq 'HLXRealMachTicks' Sources/HLXSpeed.m
+          grep -Fq 'HLXCoordinateBounds' Sources/HLXTouch.m
+          grep -Fq 'HLXIsOverlayWindow' Sources/HLXTouch.m
+          grep -Fq 'HLXSetFailure' Sources/HLXTouch.m
+          grep -Fq '_handleHIDEvent' Sources/HLXTouch.m
+          grep -Fq 'fxImportTo:(NSString *)destPath replaceName:(NSString *)replaceName' Sources/HLXOverlay.h
+          grep -Fq 'replaceName:(NSString *)replaceName' Sources/HLXFileBrowser.h
+          grep -Fq 'writePartial:dest offset:off data:chunk' Sources/HLXFileBrowser.m
+          grep -Fq 'importData:data fileName:fileName intoDirPath:dirPath replaceName:nil error:err' Sources/HLXFileBrowser.m
+          grep -Fq 'HLXResizeHandleView' Sources/HLXOverlay.m
+          grep -Fq 'onResizePan:' Sources/HLXOverlay.m
+          grep -Fq 'hlx_panel_ratio_w' Sources/HLXOverlay.m
+          grep -Fq 'applyButtonImage' Sources/HLXOverlay.m
+          grep -Fq 'windowTouchEnabled' Sources/HLXOverlay.m
+          grep -Fq 'setWindowDrag' Sources/HLXBridge.m
+          grep -Fq '@"loadPlugin"' Sources/HLXBridge.m
+          grep -Fq 'fxImportReplaceFile' Resources/ui.html
+          grep -Fq "fxSheetAct('replacefile')" Resources/ui.html
+          grep -Fq 'skinCardSoft' Resources/ui.html
+          grep -Fq 'hlx-soft-ui' Resources/ui.html
+          grep -Fq 'setFloatTolerance' Resources/ui.html
+          grep -Fq 'getModuleBase' Resources/ui.html
+          grep -Fq 'hexPatch' Resources/ui.html
+          grep -Fq 'httpRequest' Resources/ui.html
+          grep -Fq 'setWindowTouch' Resources/ui.html
+          grep -Fq 'h5.removeResults(addrs)' Resources/ui.html
           if grep -q 'BigInt(' Resources/ui.html; then echo 'ui.html must not call BigInt (legacy WebKit)'; exit 1; fi
           echo "[HLX-FIX-V14] 变速/连点器/导入替换/H5GG API/软UI/面板缩放 校验通过"
 
