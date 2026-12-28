@@ -15,14 +15,24 @@ on:
         required: false
         default: false
         type: boolean
+      runner:
+        description: "macOS Runner 镜像（macos-15 容量不足时可手动改选 macos-26）"
+        required: false
+        default: macos-15
+        type: choice
+        options:
+          - macos-15
+          - macos-26
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 45
+    # macos-14 已于 2026-11-02 退役；默认使用仍在支持周期内的 macos-15（Xcode 16），
+    # 容量不足时可手动 Run workflow 选择 macos-26（Xcode 26）。排队取消属于 Runner 容量问题，非源码编译错误。
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
