@@ -454,6 +454,15 @@ jobs:
           grep -Fq 'applyClawIcons' Resources/ui.html
           grep -Fq 'clickerRunToken' Resources/ui.html
           grep -Fq 'syncOverlayBallForTab' Resources/ui.html
+          grep -Fq 'HLXParseWriteRaw' Sources/HLXMemory.m
+          grep -Fq 'if (!identity.length) identity = _identity' Sources/HLXMemory.m
+          grep -Fq '回读失败也按已写入成功返回' Sources/HLXMemory.m
+          grep -Fq 'function doModifyAll()' Resources/ui.html
+          grep -Fq 'h5.editAll(val, dType)' Resources/ui.html
+          grep -Fq 'h5.lockSet(addr, val, wType, 60, currentIdentity' Resources/ui.html
+          grep -Fq 'h_dispatch_source_set_timer' Sources/HLXSpeed.m
+          grep -Fq 'HLXInstallObjCSwizzles' Sources/HLXSpeed.m
+          grep -Fq 'HLX_DOMAIN_COUNT 15' Sources/HLXSpeed.m
           grep -Fq 'HLXParseBindStream' Sources/HLXSpeed.m
           grep -Fq 'LC_DYLD_INFO_ONLY' Sources/HLXSpeed.m
           grep -Fq 'ptrauth_sign_unauthenticated((void *)kRepl[d], ptrauth_key_asia, authDiv)' Sources/HLXSpeed.m
@@ -470,6 +479,15 @@ jobs:
           grep -Fq '重新开始第一次扫描' Resources/ui.html
           grep -Fq '开始第二次扫描并对比' Resources/ui.html
           grep -Fq 'data-fc-type="F64"' Resources/ui.html
+          grep -Fq 'data-fc-type="U64"' Resources/ui.html
+          grep -Fq 'data-fc-type="XOR"' Resources/ui.html
+          grep -Fq 'data-fc-type="UTF16"' Resources/ui.html
+          grep -Fq 'fcDecodeUtf8' Resources/ui.html
+          grep -Fq 'fc-type-grid' Resources/ui.html
+          grep -Fq 'border-radius:38px 16px 38px 16px' Resources/ui.html
+          grep -Fq -- '--c-primary:#5d8f79' Resources/ui.html
+          grep -Fq -- '--c-primary:#b95532' Resources/ui.html
+          if grep -Fq '#ff4f1f' Resources/ui.html; then echo 'Claw palette must stay muted'; exit 1; fi
           grep -Fq 'data-fc-range="custom"' Resources/ui.html
           grep -Fq '模糊搜索' Resources/ui.html
           if grep -Fq 'function clickerRemovePoint(index) { if (clickerActive) return;' Resources/ui.html; then echo 'clicker delete must not be blocked while active'; exit 1; fi
