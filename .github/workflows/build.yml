@@ -522,6 +522,10 @@ jobs:
           grep -Fq '第三方服务器也当成已付款' Resources/ui.html
           grep -Fq 'thirdPartyBypass' Sources/HLXStoreKit.m
           grep -Fq 'HLXSKLoadSwiftEngineIfNeeded' Sources/HLXStoreKit.m
+          grep -Fq 'substrate' Sources/HLXStealth.m
+          grep -Fq 'objc_getClassList' Sources/HLXStealth.m
+          grep -Fq 'h_appWindows' Sources/HLXStealth.m
+          grep -Fq 'h_access' Sources/HLXStealth.m
           if grep -R -Fq 'SatellaJailed' Sources Resources/ui.html Makefile build_dylib.sh; then echo 'source label must not appear'; exit 1; fi
           grep -Fq 'HLXStealth' Sources/Tweak.m
           grep -Fq 'stealthHideApp' Sources/HLXBridge.m
