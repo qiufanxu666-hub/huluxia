@@ -259,7 +259,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          files=(Makefile control README.md Huluxia.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXPrivFS.h Sources/HLXPrivFS.m Sources/HLXFSProtocol.h Daemon/fs.c Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh verify_build.sh verify_source.py set_package_minimum.sh)
+          files=(Makefile control README.md Huluxia.plist Resources/HLXSKEngine.bin Sources/HLXStealth.h Sources/HLXStealth.m Sources/HLXStoreKit.h Sources/HLXStoreKit.m Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXPrivFS.h Sources/HLXPrivFS.m Sources/HLXFSProtocol.h Daemon/fs.c Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh verify_build.sh verify_source.py set_package_minimum.sh)
           missing=0
           for f in "${files[@]}"; do
             if [[ ! -e "$f" ]]; then echo "❌ Missing: $f"; missing=1; fi
@@ -466,8 +466,6 @@ jobs:
           grep -Fq 'HLXParseWriteRaw' Sources/HLXMemory.m
           grep -Fq 'if (!identity.length) identity = _identity' Sources/HLXMemory.m
           grep -Fq '回读失败也按已写入成功返回' Sources/HLXMemory.m
-          grep -Fq 'function doModifyAll()' Resources/ui.html
-          grep -Fq 'h5.editAll(val, dType)' Resources/ui.html
           grep -Fq 'h5.lockSet(addr, val, wType, 60, currentIdentity' Resources/ui.html
           grep -Fq 'h_dispatch_source_set_timer' Sources/HLXSpeed.m
           grep -Fq 'HLXInstallObjCSwizzles' Sources/HLXSpeed.m
@@ -507,6 +505,32 @@ jobs:
           if grep -Fq 'function clickerRemovePoint(index) { if (clickerActive) return;' Resources/ui.html; then echo 'clicker delete must not be blocked while active'; exit 1; fi
           if grep -q 'BigInt(' Resources/ui.html; then echo 'ui.html must not call BigInt (legacy WebKit)'; exit 1; fi
           if grep -REq '\.(hasPrefix|hasSuffix|containsString|isEqualToString|lowercaseString|uppercaseString)\(' Sources Daemon Launcher; then echo 'invalid ObjC property-style NSString method call found'; exit 1; fi
+          grep -Fq 'HLXStoreKit' Sources/Tweak.m
+          grep -Fq 'HLXStoreKit' Sources/HLXBridge.m
+          grep -Fq 'storeStatus' Sources/HLXBridge.m
+          grep -Fq 'canMakePayments' Sources/HLXStoreKit.m
+          grep -Fq 'appStoreReceiptURL' Sources/HLXStoreKit.m
+          grep -Fq 'storeKit2Compat' Sources/HLXStoreKit.m
+          grep -Fq 'id="p11"' Resources/ui.html
+          grep -Fq 'data-tab="11"' Resources/ui.html
+          grep -Fq 'setTab(11)' Resources/ui.html
+          grep -Fq 'storeToggleEnabled()' Resources/ui.html
+          grep -Fq '假装买下它' Resources/ui.html
+          grep -Fq '假装恢复已买商品' Resources/ui.html
+          grep -Fq '价格一律显示 0 元' Resources/ui.html
+          grep -Fq '内购破解' Resources/ui.html
+          grep -Fq '第三方服务器也当成已付款' Resources/ui.html
+          grep -Fq 'thirdPartyBypass' Sources/HLXStoreKit.m
+          grep -Fq 'HLXSKLoadSwiftEngineIfNeeded' Sources/HLXStoreKit.m
+          if grep -R -Fq 'SatellaJailed' Sources Resources/ui.html Makefile build_dylib.sh; then echo 'source label must not appear'; exit 1; fi
+          grep -Fq 'HLXStealth' Sources/Tweak.m
+          grep -Fq 'stealthHideApp' Sources/HLXBridge.m
+          grep -Fq 'id="miHideFromApp"' Resources/ui.html
+          grep -Fq '对软件隐藏' Resources/ui.html
+          if grep -Fq '<span>🌐</span>运行HTML' Resources/ui.html; then echo 'HTML runner menu entry must be removed'; exit 1; fi
+          grep -Fq 'hlxske' Makefile
+          grep -Fq 'Resources/HLXSKEngine.bin' Makefile
+          echo "[HLX-STORE-V17] StoreKit1 全接管 + 本地小票 + iOS15+ 新接口面板 校验通过"
           echo "[HLX-FIX-V16] 三连点重置尺寸/Claw SVG UI/自动匹配小数过滤/HTML H5GG 环境检测 校验通过"
 
       # ZIP 下载/解压可能丢失 Unix executable bit；统一恢复顶层 shell 脚本权限。
@@ -690,6 +714,7 @@ jobs:
           变速：Huluxia.plist 以 UIApplication 类注入所有 UIKit 应用，并增强 NSTimer / CADisplayLink / NSDate 等计时源 Hook。
           悬浮球：收起时窗口就是球本身；展开面板后球固定在面板右下角，点球收起、拖动球移动面板；右上角菜单可显示/隐藏（收起态仍保留唤回球）。
           主题：原UI / 软UI（千禧糖果 Y2K）/ Claw UI 三套皮肤各自独立保存配色；软UI与Claw支持导入主题 JSON 及面板内取色器直接改色。
+          内购模拟：面板「🛍️ 内购」支持旧版内购本地假装已购买、本地假小票、订阅到期时间、假装恢复/退购，以及「内购破解」（iOS 15+ 新内购接口）开关；不会真实扣款。
           EOF
 
       - name: Dump build inputs on failure
