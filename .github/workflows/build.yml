@@ -259,7 +259,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          files=(Makefile control README.md Huluxia.plist Huluxia_TrollStore.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXPrivFS.h Sources/HLXPrivFS.m Sources/HLXFSProtocol.h Daemon/fs.c Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_trollstore_ipa.sh verify_build.sh verify_source.py set_package_minimum.sh)
+          files=(Makefile control README.md Huluxia.plist Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXPrivFS.h Sources/HLXPrivFS.m Sources/HLXFSProtocol.h Daemon/fs.c Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh verify_build.sh verify_source.py set_package_minimum.sh)
           missing=0
           for f in "${files[@]}"; do
             if [[ ! -e "$f" ]]; then echo "❌ Missing: $f"; missing=1; fi
@@ -370,9 +370,8 @@ jobs:
           grep -q 'procDiagnose' Resources/ui.html
           grep -q 'platform-application' Launcher/Resources/entitlements.plist
           grep -q 'platform-application' Daemon/entitlements.plist
-          grep -q 'platform-application' build_trollstore_ipa.sh
           grep -q 'Huluxia_CODESIGN_FLAGS' Launcher/Makefile
-          echo "[HLX-PROC-V8] SpringBoard 只转发 / 守护进程分页枚举 / TrollStore 完整 entitlements"
+          echo "[HLX-PROC-V8] SpringBoard 只转发 / 守护进程分页枚举 / UIApplication 全应用注入"
 
           # 第九轮：进程文件管理器（Filza 式）独立面板
           grep -q 'HLXFileBrowser' Sources/HLXFileBrowser.h
@@ -494,9 +493,14 @@ jobs:
           grep -Fq 'data-fc-type="UTF16"' Resources/ui.html
           grep -Fq 'fcDecodeUtf8' Resources/ui.html
           grep -Fq 'fc-type-grid' Resources/ui.html
-          grep -Fq 'border-radius:38px 16px 38px 16px' Resources/ui.html
-          grep -Fq -- '--c-primary:#5d8f79' Resources/ui.html
+          grep -Fq '软UI 4.0「千禧糖果」' Resources/ui.html
+          grep -Fq -- '--c-primary:#4b6bff' Resources/ui.html
+          grep -Fq 'border-radius:999px !important' Resources/ui.html
+          grep -Fq 'body.hlx-soft-ui #app::after' Resources/ui.html
+          grep -Fq 'hlxScopedThemeVars' Resources/ui.html
+          grep -Fq 'setThemeColorFromInput' Resources/ui.html
           grep -Fq -- '--c-primary:#b95532' Resources/ui.html
+          if grep -Fq 'doModifyAll' Resources/ui.html; then echo 'modify-all action must be removed'; exit 1; fi
           if grep -Fq '#ff4f1f' Resources/ui.html; then echo 'Claw palette must stay muted'; exit 1; fi
           grep -Fq 'data-fc-range="custom"' Resources/ui.html
           grep -Fq '模糊搜索' Resources/ui.html
@@ -524,17 +528,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash -n build_dylib.sh build_trollstore_ipa.sh verify_build.sh
+          bash -n build_dylib.sh verify_build.sh
           python3 verify_source.py
           bash -n set_package_minimum.sh
           python3 - <<'PY'
           import plistlib
-          for path in ('Huluxia.plist', 'Huluxia_TrollStore.plist', 'Launcher/Resources/Info.plist', 'Launcher/Resources/entitlements.plist'):
+          for path in ('Huluxia.plist', 'Launcher/Resources/Info.plist', 'Launcher/Resources/entitlements.plist'):
               with open(path, 'rb') as f: plistlib.load(f)
               print('OK plist:', path)
           with open('Huluxia.plist', 'rb') as f: data = plistlib.load(f)
-          assert 'com.apple.springboard' in data['Filter']['Bundles']
-          print('OK SpringBoard control target retained')
+          assert 'UIApplication' in data['Filter']['Classes']
+          print('OK UIApplication class filter retained (all UIKit apps)')
           PY
           if grep -q '^INSTALL_TARGET_PROCESSES[[:space:]]*=' Makefile; then
             echo 'Unexpected install-time process termination configured' >&2
@@ -655,98 +659,12 @@ jobs:
           cp build/Huluxia.dylib out/Huluxia.dylib
           test -s out/Huluxia.dylib
 
-      # 此步骤必须存在于实际仓库的 .github/workflows/build.yml 中；不能只放在 ZIP 说明里。
-      - name: Build TrollStore companion IPA
-        shell: bash
-        run: |
-          set -euo pipefail
-          ROOTFUL_DEB="$(find "$GITHUB_WORKSPACE/out" -maxdepth 1 -type f -name '*modern_rootful.deb' -print -quit)"
-          [[ -n "$ROOTFUL_DEB" ]] || { echo "❌ rootful DEB missing; cannot assemble launcher IPA"; ls -lah out; exit 1; }
-          chmod +x build_trollstore_ipa.sh
-          ./build_trollstore_ipa.sh "$GITHUB_WORKSPACE/out" "$ROOTFUL_DEB"
-          cp Huluxia_TrollStore.plist out/Huluxia_TrollStore.plist
-          test -s out/Huluxia_TrollStore.ipa
-          echo "✅ IPA generated: $GITHUB_WORKSPACE/out/Huluxia_TrollStore.ipa"
-          ls -lh out/Huluxia_TrollStore.ipa
-
-      # iOS 8-10 的老系统兼容包。这里必须说清楚两件事：
-      #  1. armv7 在 Xcode 14+ 已被彻底移除，macos-15 的 Xcode 16 编 armv7 只会报
-      #     "unknown target triple 'armv7-apple-ios8.0'"。以前把 armv7 混在这里，
-      #     整个 legacy 包一个都出不来（就是你看到的那个 txt 说明的由来）。
-      #  2. 所以主步骤只编 arm64（iPhone 5s 及以后跑 iOS 8-10 / 12 的都是 arm64）。
-      #     armv7 单独放到后面 best-effort 步骤，失败不影响这里。
-      - name: Build legacy iOS 8-10 DEB (arm64)
-        id: legacy
-        continue-on-error: true
-        shell: bash
-        env:
-          NATIVE_DIAGNOSTIC: ${{ inputs.native_diagnostic }}
-          WEBKIT_SMOKE_DIAGNOSTIC: ${{ inputs.webkit_smoke_diagnostic }}
-        run: |
-          set -euo pipefail
-          rm -rf packages
-          mkdir -p out
-          make clean
-          bash ./set_package_minimum.sh 8.0
-          # macOS 用的是 Bash 3.2：`set -u` 下展开空数组会报 unbound variable，所以不用数组。
-          FLAGS="HLX_BUILD_FAMILY=legacy"
-          if [[ "${NATIVE_DIAGNOSTIC:-false}" == "true" ]]; then
-            FLAGS="$FLAGS HLX_NATIVE_DIAGNOSTIC=1"
-          elif [[ "${WEBKIT_SMOKE_DIAGNOSTIC:-false}" == "true" ]]; then
-            FLAGS="$FLAGS HLX_WEBKIT_SMOKE_DIAGNOSTIC=1"
-          fi
-          # 全程留日志：失败时 Actions 里能直接看到编译错误，不用再猜
-          set -o pipefail
-          make package FINALPACKAGE=1 $FLAGS 2>&1 | tee legacy_build.log
-          deb_count="$(find packages -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
-          [[ "$deb_count" -eq 1 ]] || { echo "Expected one legacy DEB, found $deb_count"; ls -lah packages; exit 1; }
-          legacy_deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
-          cp "$legacy_deb" "out/$(basename "${legacy_deb%.deb}")_legacy_ios8_arm64.deb"
-          test -s out/*_legacy_ios8_arm64.deb
-
-      # armv7（iPhone 4s/5/5c，最高 iOS 9/10）需要 Xcode 13 及更早的工具链。
-      # macos-15 上大概率编不出来，所以这里只当附加尝试：失败不影响任何主线产物，
-      # 但会留下完整日志，方便以后换 runners（macos-13 + Xcode 13）时直接照着修。
-      - name: Build legacy armv7 (best effort, iPhone 4s/5/5c)
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -uo pipefail
-          rm -rf packages
-          make clean || true
-          bash ./set_package_minimum.sh 8.0
-          set +e
-          make package FINALPACKAGE=1 HLX_BUILD_FAMILY=legacy HLX_LEGACY_ARMV7=1 2>&1 | tee armv7_build.log
-          rc=${PIPESTATUS[0]}
-          set -e
-          if [[ "$rc" -ne 0 ]]; then
-            echo "::warning::armv7 编不出来（macos-15 的 Xcode 16 已不支持 iOS armv7），日志见 armv7_build.log"
-            echo "armv7 构建失败：Xcode 16 移除了 iOS armv7 目标。要出这个包需要 Xcode 13 工具链的 runner。" > armv7_unavailable.txt
-            exit 0
-          fi
-          deb_count="$(find packages -maxdepth 1 -type f -name '*.deb' | wc -l | tr -d ' ')"
-          if [[ "$deb_count" -ge 1 ]]; then
-            legacy_deb="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
-            cp "$legacy_deb" "out/$(basename "${legacy_deb%.deb}")_legacy_armv7.deb"
-          fi
-
-      - name: Upload legacy build logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: legacy_build_logs
-          path: |
-            legacy_build.log
-            armv7_build.log
-          if-no-files-found: ignore
-
-      - name: Verify artifacts (DEB / DYLIB / IPA and identical embedded resources)
+      - name: Verify artifacts (DEB / DYLIB and identical embedded resources)
         shell: bash
         run: |
           set -euo pipefail
           echo '── Build output ──'
           ls -lah out
-          test -s out/Huluxia_TrollStore.ipa
           test -s out/Huluxia.dylib
           chmod +x verify_build.sh
           ./verify_build.sh out
@@ -756,42 +674,22 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf out/Huluxia_Release
-          mkdir -p out/Huluxia_Release/越狱版 out/Huluxia_Release/TrollStore版
+          mkdir -p out/Huluxia_Release/越狱版 out/Huluxia_Release/独立DYLIB
           cp out/*_rootful.deb out/Huluxia_Release/越狱版/
           cp out/*_rootless.deb out/Huluxia_Release/越狱版/
-          copy_if() {
-            local pat="$1"
-            if compgen -G "out/$pat" > /dev/null; then cp out/$pat out/Huluxia_Release/越狱版/; return 0; fi
-            return 1
-          }
-          copy_if "*_legacy_ios8_arm64.deb" || {
-            echo "::warning::iOS 8-10 arm64 兼容包没产出，见 legacy_build.log"
-            printf '%s\n' "本次未产出 iOS 8-10 (arm64) 包，原因见 Actions 附件 legacy_build_logs/legacy_build.log" > out/Huluxia_Release/越狱版/legacy_ios8_未产出.txt
-          }
-          copy_if "*_legacy_armv7.deb" || {
-            printf '%s\n' \
-              "armv7（iPhone 4s / 5 / 5c，最高 iOS 9-10）本次没有产出。" \
-              "原因：Xcode 14 起已移除 iOS 的 armv7 目标，macos-15 的 Xcode 16 无法编译 armv7。" \
-              "iPhone 5s 及以后的 32/64 位设备请用 legacy_ios8_arm64 包；iOS 11+ 用 rootful / rootless。" \
-              "完整日志见 Actions 附件 legacy_build_logs/armv7_build.log。" \
-              > out/Huluxia_Release/越狱版/armv7_未产出说明.txt
-          }
-          cp out/Huluxia_TrollStore.ipa out/Huluxia_Release/TrollStore版/
-          cp out/Huluxia.dylib out/Huluxia_Release/TrollStore版/
-          cp out/Huluxia_TrollStore.plist out/Huluxia_Release/TrollStore版/
+          cp out/Huluxia.dylib out/Huluxia_Release/独立DYLIB/
           cat > out/Huluxia_Release/使用说明.txt <<'EOF'
           葫芦侠 1.0.0
           native_diagnostic=true：A层纯 UIKit 诊断版，跳过 WebKit。
           webkit_smoke_diagnostic=true 且 native_diagnostic=false：B层最小 WKWebView 本地页面诊断版，不含完整 HTML/Lua/JS桥。
           两项均 false：C层完整 HTML/Lua 面板版。若两项同时 true，A层优先。
-          越狱版：iOS 8-10 选 legacy_ios8_arm64（iPhone 5s 及以后的 64 位设备）；iOS 11+ Rootful 选 modern_rootful；iOS 15+ Rootless（含 Dopamine）选 modern_rootless。
-          iPhone 4s / 5 / 5c 这类 32 位 armv7 设备需要 armv7 包：Xcode 14 起已移除 iOS armv7 目标，macos-15 上编不出来，见 armv7_未产出说明.txt。
-          modern_rootful 与 modern_rootless 构建目标均显式包含 arm64 + arm64e；legacy_ios8_arm64 为 arm64，部署目标 iOS 8.0。
-          TrollStore版：IPA 内嵌 Huluxia.dylib；独立 DYLIB 同时提供。
-          TrollStore 不等同于越狱注入：沙盒/签名权限限制下，不能据此宣称可注入 SpringBoard 或修改其他 App 进程内存。
-          悬浮球：收起时窗口就是球本身；展开面板后球固定在面板右下角，点球收起、拖动球移动面板，不会再被面板盖住。
-          悬浮球有独立坐标：拖到哪儿就记在哪儿，收起面板后回到球自己的位置，不会跳到面板摆放的位置。
-          安装前请确认设备系统版本与 TrollStore 官方支持范围兼容。
+          越狱版：iOS 11+ Rootful 选 modern_rootful；iOS 15+ Rootless（含 Dopamine）选 modern_rootless。
+          modern_rootful 与 modern_rootless 构建目标均显式包含 arm64 + arm64e。
+          独立DYLIB：Huluxia.dylib，可用于侧载注入或自行打包；不再提供 TrollStore 巨魔 IPA。
+          不再产出 iOS 10 及更早系统的 legacy / armv7 越狱 DEB。
+          变速：Huluxia.plist 以 UIApplication 类注入所有 UIKit 应用，并增强 NSTimer / CADisplayLink / NSDate 等计时源 Hook。
+          悬浮球：收起时窗口就是球本身；展开面板后球固定在面板右下角，点球收起、拖动球移动面板；右上角菜单可显示/隐藏（收起态仍保留唤回球）。
+          主题：原UI / 软UI（千禧糖果 Y2K）/ Claw UI 三套皮肤各自独立保存配色；软UI与Claw支持导入主题 JSON 及面板内取色器直接改色。
           EOF
 
       - name: Dump build inputs on failure
@@ -802,10 +700,6 @@ jobs:
           cat -A Makefile 2>/dev/null | head -150 || true
           echo '── 指纹 ──'
           shasum -a 256 Makefile Launcher/Makefile Daemon/Makefile 2>/dev/null || true
-          echo '── 最近的日志 ──'
-          for f in legacy_build.log armv7_build.log; do
-            if [ -f "$f" ]; then echo "== $f =="; tail -120 "$f" || true; fi
-          done
           exit 0   # 诊断步骤只是把信息贴出来，不要因为最后一条命令返回 1 就标红
 
       - name: Upload release artifact
