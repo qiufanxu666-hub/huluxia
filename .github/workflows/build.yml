@@ -522,6 +522,8 @@ jobs:
           grep -Fq '第三方服务器也当成已付款' Resources/ui.html
           grep -Fq 'thirdPartyBypass' Sources/HLXStoreKit.m
           grep -Fq 'HLXSKLoadSwiftEngineIfNeeded' Sources/HLXStoreKit.m
+          grep -Fq 'HLXSKFakeValueForPrivateKey' Sources/HLXStoreKit.m
+          grep -Fq 'paymentWithProduct:' Sources/HLXStoreKit.m
           grep -Fq 'substrate' Sources/HLXStealth.m
           grep -Fq 'objc_getClassList' Sources/HLXStealth.m
           grep -Fq 'h_appWindows' Sources/HLXStealth.m
