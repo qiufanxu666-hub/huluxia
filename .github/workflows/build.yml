@@ -259,7 +259,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          files=(Makefile control README.md Huluxia.plist Resources/HLXSKEngine.bin Sources/HLXStealth.h Sources/HLXStealth.m Sources/HLXStoreKit.h Sources/HLXStoreKit.m Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXPrivFS.h Sources/HLXPrivFS.m Sources/HLXFSProtocol.h Daemon/fs.c Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh verify_build.sh verify_source.py set_package_minimum.sh)
+          files=(Makefile control README.md Huluxia.plist Resources/HLXSKEngine.bin Sources/HLXStealth.h Sources/HLXStealth.m Sources/HLXStoreKit.h Sources/HLXStoreKit.m Sources/HLXTaskService.h Sources/HLXTaskService.m Sources/HLXBootstrapShim.h Sources/HLXProcIdentity.h Daemon/main.c Daemon/Makefile Daemon/entitlements.plist Sources/Tweak.m Sources/HLXMemory.h Sources/HLXMemory.m Sources/HLXFileIO.h Sources/HLXFileIO.m Sources/HLXFileBrowser.h Sources/HLXFileBrowser.m Sources/HLXPrivFS.h Sources/HLXPrivFS.m Sources/HLXFSProtocol.h Daemon/fs.c Sources/HLXSpeed.h Sources/HLXBridge.m Sources/HLXOverlay.m Sources/HLXSpeed.m Sources/HLXSpeedLegacy.m Sources/HLXTouch.m Sources/HLXTouchPoints.h Sources/HLXTouchPoints.m Resources/ui.html Resources/ball.png Launcher/Makefile Launcher/main.m Launcher/Resources/Info.plist Launcher/Resources/entitlements.plist Launcher/Resources/Icon@2x.png Launcher/Resources/Icon@3x.png build_dylib.sh build_fat.py verify_build.sh verify_source.py set_package_minimum.sh)
           missing=0
           for f in "${files[@]}"; do
             if [[ ! -e "$f" ]]; then echo "❌ Missing: $f"; missing=1; fi
@@ -716,7 +716,8 @@ jobs:
           两项均 false：C层完整 HTML/Lua 面板版。若两项同时 true，A层优先。
           越狱版：iOS 11+ Rootful 选 modern_rootful；iOS 15+ Rootless（含 Dopamine）选 modern_rootless。
           modern_rootful 与 modern_rootless 构建目标均显式包含 arm64 + arm64e。
-          独立DYLIB：Huluxia.dylib，可用于侧载注入或自行打包；不再提供 TrollStore 巨魔 IPA。
+          独立DYLIB：单个 Huluxia.dylib 即可，内嵌界面/图标与 StoreKit2 引擎切片；用自己的证书重签 App 时会把整个 dylib 一起签掉，无需第二个文件。
+          不再提供 TrollStore 巨魔 IPA。
           不再产出 iOS 10 及更早系统的 legacy / armv7 越狱 DEB。
           变速：Huluxia.plist 以 UIApplication 类注入所有 UIKit 应用，并增强 NSTimer / CADisplayLink / NSDate 等计时源 Hook。
           悬浮球：收起时窗口就是球本身；展开面板后球固定在面板右下角，点球收起、拖动球移动面板；右上角菜单可显示/隐藏（收起态仍保留唤回球）。
