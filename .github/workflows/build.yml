@@ -515,8 +515,9 @@ jobs:
           grep -Fq 'data-tab="11"' Resources/ui.html
           grep -Fq 'setTab(11)' Resources/ui.html
           grep -Fq 'storeToggleEnabled()' Resources/ui.html
-          grep -Fq '假装买下它' Resources/ui.html
-          grep -Fq '假装恢复已买商品' Resources/ui.html
+          grep -Fq 'storeCfgFakePurchases' Resources/ui.html
+          grep -Fq 'storeCfgThirdParty' Resources/ui.html
+          if grep -Fq 'id="storeProdId"' Resources/ui.html; then echo 'IAP product input must stay removed'; exit 1; fi
           grep -Fq '价格一律显示 0 元' Resources/ui.html
           grep -Fq '内购破解' Resources/ui.html
           grep -Fq '第三方服务器也当成已付款' Resources/ui.html
